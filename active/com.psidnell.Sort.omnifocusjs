@@ -87,7 +87,7 @@
             if (!!leftVal) {
                 return LEFT_WINS;
             } else {
-                RIGHT_WINS;
+                return RIGHT_WINS;
             }
         }
         return EQUAL;
@@ -118,6 +118,10 @@
         return date2;
     }
 
+    var getDueOrPlannedDate = (task) => {
+        return earliest(task.plannedDate, task.dueDate);
+    }
+
     var getAnyDate = (task) => {
         return earliest(task.deferDate, earliest(task.plannedDate, task.dueDate));
     }
@@ -130,7 +134,7 @@
         return compareByAttrib(left, right, isAvailable, trueWins)
     }
 
-    var cmpByOnHoldTag = (left, right) => {
+    var cmpByNotOnHoldTag = (left, right) => {
         return compareByAttrib(left, right, notOnHoldTag, trueWins)
     }
 
@@ -146,6 +150,10 @@
         return compareByAttrib(left, right, getAnyDate, hasDateOrEarliestWins);
     }
 
+    var cmpByDueOrPlannedDate = (left, right) => {
+        return compareByAttrib(left, right, getDueOrPlannedDate, hasDateOrEarliestWins);
+    }
+
     var cmpByDue = (left, right) => {
         return compareByAttrib(left, right, (i) => i.dueDate, hasDateOrEarliestWins)
     }
@@ -154,8 +162,8 @@
         return compareByAttrib(left, right, (i) => i.plannedDate, hasDateOrEarliestWins)
     }
 
-    var cmpByDefer = (left, right) => {
-        return compareByAttrib(left, right, (i) => !!i.deferDate ? i.deferDate : TONIGHT, hasDateOrEarliestWins)
+    var cmpByDeferOrToday = (left, right) => {
+        return compareByAttrib(left, right, (i) => !!i.deferDate ? i.deferDate : MORNING, hasDateOrEarliestWins)
     }
 
     var cmpByAdded = (left, right) => {
@@ -166,43 +174,55 @@
         return compareByAttrib(left, right, (i) => i.id.primaryKey, (l, r) => l.localeCompare(r))
     }
 
-    var cmpBySmart = (left, right) => {
-        if (!isAvailable(left) || !isAvailable(right)) {
-            return EQUAL;
-        }
-    }
+    const GLOBAL_SORT_FUNCTIONS = [
+        // Will be sorted into priority blocks, then within those by the attributes
 
+        // Available
+        {priority: isAvailable, cmp: [cmpByForecastTag, cmpByFlagged, cmpByDueOrPlannedDate, cmpByDeferOrToday, cmpByAdded]},
 
+        // Not available - but doesn't have an on hold tag
+        {priority: notOnHoldTag, cmp: [cmpByDeferOrToday, cmpByDueOrPlannedDate, cmpByFlagged, cmpByAdded]},
 
-    const FUNCTIONS = [
-        cmpByRemaining,
-        cmpByAvailable,
-        cmpByForecastTag,
-        cmpByFlagged,
-        cmpByAnyDate,
-        cmpByDue,
-        cmpByPlanned,
-        cmpByOnHoldTag,
-        cmpByDefer,
-        cmpByAdded,
-        cmpById
+        // Not available and presumably does have an on hold tag
+        {priority: isRemaining, cmp: [cmpByDeferOrToday, cmpByDueOrPlannedDate, cmpByFlagged, cmpByAdded]},
+
+        // Default: anything else e.g. completed or where everything else was equal
+        {priority: (i) => true, cmp: [cmpById]}
     ];
 
 
-    var compareUsingFunctions = (left, right, functions) => {
-        for (let i = 0; i < functions.length; i++) {
-            let fn = functions[i];
-            let cmp = fn(left, right);
-            if (cmp !== 0) {
-                return cmp;
+    var compareUsingFunctions = (left, right, sortConfig) => {
+        for (let i = 0; i < sortConfig.length; i++) {
+            let priorityFn = sortConfig[i].priority;
+            let priorityLeft = priorityFn(left);
+            let priorityRight = priorityFn(right);
+
+            // They are of a different priority
+            if (priorityLeft !== priorityRight) {
+                if (priorityFn(left)) {
+                    return LEFT_WINS
+                } else {
+                    return RIGHT_WINS
+                }
+            }
+
+            // Use the sorts for this priority
+            if (priorityFn(left) && priorityFn(right)) {
+                let cmpFns = sortConfig[i].cmp;
+                for (let j = 0; j < cmpFns.length; j++) {
+                    let fn = cmpFns[j];
+                    let cmp = fn(left, right);
+                    if (cmp !== 0) {
+                        return cmp;
+                    }
+                }
             }
         }
-        // Shouldn't get here;
-        return 0;
+        return EQUAL;
     };
 
 	var compare = (left, right) => {
-       return compareUsingFunctions(left, right, FUNCTIONS);
+       return compareUsingFunctions(left, right, GLOBAL_SORT_FUNCTIONS);
 	};
 
 	const action = new PlugIn.Action(function(selection, sender){
