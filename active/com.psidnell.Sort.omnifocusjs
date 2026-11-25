@@ -13,6 +13,8 @@
 }*/
 (() => {
 
+    let TONIGHT = null;
+
     var isRemaining = (item) => {
         // If it's in an available state
         var status = item.taskStatus;
@@ -84,8 +86,8 @@
         return date2;
     }
 
-    var getDueOrPlannedDate = (task) => {
-        return earliest(task.plannedDate, task.dueDate);
+    var getAnyDate = (task) => {
+        return earliest(task.deferDate, earliest(task.plannedDate, task.dueDate));
     }
 
     var cmpByRemaining = (left, right) => {
@@ -155,8 +157,9 @@
         return 0;
     }
 
-    var cmpByDueOrPlannedDate = (left, right) => {
-        return dateCompare(getDueOrPlannedDate(left), getDueOrPlannedDate(right));
+    var cmpByAnyDate = (left, right) => {
+        // But I might have a defer of 00:00 and a due of 23:59
+        return dateCompare(getAnyDate(left), getAnyDate(right));
     }
 
     var cmpByDue = (left, right) => {
@@ -168,7 +171,11 @@
     }
 
     var cmpByDefer = (left, right) => {
-        return dateCompare(left.deferDate, right.deferDate);
+        // Dont' consider things WITH a defer date to be above/below
+        // something without: no defer date is essentially today
+        var leftDate = !!left.deferDate ? left.deferDate : TONIGHT;
+        var rightDate = !!right.deferDate ? right.deferDate : TONIGHT;
+        return dateCompare(leftDate, rightDate);
     }
 
     var cmpByAdded = (left, right) => {
@@ -181,14 +188,14 @@
 
     const FUNCTIONS = [
         cmpByRemaining,
+        cmpByOnHoldTag,
         cmpByAvailable,
         cmpByForecastTag,
-        cmpByDueOrPlannedDate,
+        cmpByAnyDate,
         cmpByFlagged,
         //cmpByDue,
         //cmpByPlanned,
-        cmpByOnHoldTag,
-        cmpByDefer,
+        //cmpByDefer,
         cmpByAdded,
         cmpById
     ];
@@ -206,7 +213,12 @@
 	};
 
 	const action = new PlugIn.Action(function(selection, sender){
-		project = selection.projects.length === 1 ?
+            TONIGHT = new Date();
+            TONIGHT.setHours(23);
+            TONIGHT.setMinutes(59);
+            TONIGHT.setSeconds(0);
+
+        project = selection.projects.length === 1 ?
             selection.projects[0] :
             selection.tasks[0].containingProject;
 
