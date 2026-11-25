@@ -56,17 +56,17 @@
         return !!item.deferDate && item.deferDate.getTime() > NOW.getTime();
     }
 
-    const isBeforeToday = (date) => {
-        return !!date && date.getTime() <= TONIGHT.getTime();
-    }
+    // const isBeforeToday = (date) => {
+    //     return !!date && date.getTime() <= TONIGHT.getTime();
+    // }
 
-    const isRemainingAndDueOrPlannedToday = (item) => {
-        return (isRemaining(item) && isBeforeToday(getDueOrPlannedDate(item)));
-    }
+    // const isRemainingAndDueOrPlannedToday = (item) => {
+    //     return (isRemaining(item) && isBeforeToday(getDueOrPlannedDate(item)));
+    // }
 
-    const isAvailableAndForecastOrFlagged = (item) => {
-        return (isAvailable(item) && (hasForecastTag(item) || item.flagged));
-    }
+    // const isAvailableAndForecastOrFlagged = (item) => {
+    //     return (isAvailable(item) && (hasForecastTag(item) || item.flagged));
+    // }
 
     const isAvailable = (item) => {
         if (hasOnHoldTag(item)) {
@@ -153,21 +153,21 @@
         return earliest(task.plannedDate, task.dueDate);
     }
 
-    const getAnyDate = (task) => {
-        return earliest(task.deferDate, earliest(task.plannedDate, task.dueDate));
-    }
+    // const getAnyDate = (task) => {
+    //     return earliest(task.deferDate, earliest(task.plannedDate, task.dueDate));
+    // }
 
-    const cmpByRemaining = (left, right) => {
-        return compareByAttrib(left, right, isRemaining, trueWins)
-    };
-
-    const cmpByAvailable = (left, right) => {
-        return compareByAttrib(left, right, isAvailable, trueWins)
-    }
-
-    const cmpByNotOnHoldTag = (left, right) => {
-        return compareByAttrib(left, right, notOnHoldTag, trueWins)
-    }
+    // const cmpByRemaining = (left, right) => {
+    //     return compareByAttrib(left, right, isRemaining, trueWins)
+    // };
+    //
+    // const cmpByAvailable = (left, right) => {
+    //     return compareByAttrib(left, right, isAvailable, trueWins)
+    // }
+    //
+    // const cmpByNotOnHoldTag = (left, right) => {
+    //     return compareByAttrib(left, right, notOnHoldTag, trueWins)
+    // }
 
     const cmpByForecastTag = (left, right) => {
         return compareByAttrib(left, right, hasForecastTag, trueWins)
@@ -177,21 +177,21 @@
         return compareByAttrib(left, right, (i) => i.flagged, trueWins)
     }
 
-    const cmpByAnyDate = (left, right) => {
-        return compareByAttrib(left, right, getAnyDate, hasDateOrEarliestWins);
-    }
+    // const cmpByAnyDate = (left, right) => {
+    //     return compareByAttrib(left, right, getAnyDate, hasDateOrEarliestWins);
+    // }
 
     const cmpByDueOrPlannedDate = (left, right) => {
         return compareByAttrib(left, right, getDueOrPlannedDate, hasDateOrEarliestWins);
     }
 
-    const cmpByDue = (left, right) => {
-        return compareByAttrib(left, right, (i) => i.dueDate, hasDateOrEarliestWins)
-    }
-    
-    const cmpByPlanned = (left, right) => {
-        return compareByAttrib(left, right, (i) => i.plannedDate, hasDateOrEarliestWins)
-    }
+    // const cmpByDue = (left, right) => {
+    //     return compareByAttrib(left, right, (i) => i.dueDate, hasDateOrEarliestWins)
+    // }
+    //
+    // const cmpByPlanned = (left, right) => {
+    //     return compareByAttrib(left, right, (i) => i.plannedDate, hasDateOrEarliestWins)
+    // }
 
     const cmpByDeferOrToday = (left, right) => {
         return compareByAttrib(left, right, (i) => !!i.deferDate ? i.deferDate : MORNING, hasDateOrEarliestWins)
@@ -218,7 +218,7 @@
         {priority: isRemainingAndOnHoldTag, cmp: [cmpByDeferOrToday, cmpByDueOrPlannedDate, cmpByFlagged, cmpByAdded]},
 
         // Default: anything else e.g. completed or where everything else was equal
-        {priority: (i) => true, cmp: [cmpById]}
+        {priority: () => true, cmp: [cmpById]}
     ];
 
 
@@ -252,11 +252,11 @@
         return EQUAL;
     };
 
-	var compare = (left, right) => {
-       return compareUsingSortConfig(left, right, CONFIG);
-	};
+    const compare = (left, right) => {
+        return compareUsingSortConfig(left, right, CONFIG);
+    };
 
-	const action = new PlugIn.Action(function(selection, sender){
+    const action = new PlugIn.Action(function(selection){
         NOW = new Date();
 
         TONIGHT = new Date();
@@ -285,7 +285,7 @@
 		moveTasks(tasks, project);
 	});
 
-	action.validate = function(selection, sender){
+	action.validate = function(selection){
 		return (
             selection.projects.length === 1 ||
             (selection.tasks.length === 1 && selection.tasks[0].containingProject != null)
