@@ -15,11 +15,12 @@
 
     let TONIGHT = null;
     let MORNING = null;
+    let NOW;
     const LEFT_WINS = -1;
     const RIGHT_WINS = 1;
     const EQUAL = 0;
 
-    var isRemaining = (item) => {
+    const isRemaining = (item) => {
         // If it's in an available state
         var status = item.taskStatus;
         switch (status) {
@@ -36,53 +37,83 @@
         return false;
     }
 
-    var isAvailable = (item) => {
-        // If it's in an available state
-        var status = item.taskStatus;
-        switch (status) {
-            case Task.Status.Overdue:
-            case Task.Status.DueSoon:
-            case Task.Status.Available:
-            case Task.Status.Next:
-                return true;
-            case Task.Status.Blocked:
-            case Task.Status.Completed:
-            case Task.Status.Dropped:
-                return false;
-        }
-        return false;
-    }
-
-    var notOnHoldTag = (item) => {
+    const hasOnHoldTag = (item) => {
         for (let i = 0; i < item.tags.length; i++) {
             let tag = item.tags[i];
             if (tag.status === Tag.Status.OnHold) {
                 // console.log(item.name + ' ON HOLD ' + tag.name);
-                return false;
+                return true;
             }
         }
-        return true;
+        return false;
     }
 
-    var hasForecastTag = (item) => {
+    const notOnHoldTag = (item) => {
+        return !hasOnHoldTag(item);
+    }
+
+    const hasFutureDeferDate = (item) => {
+        return !!item.deferDate && item.deferDate.getTime() > NOW.getTime();
+    }
+
+    const isBeforeToday = (date) => {
+        return !!date && date.getTime() <= TONIGHT.getTime();
+    }
+
+    const isRemainingAndDueOrPlannedToday = (item) => {
+        return (isRemaining(item) && isBeforeToday(getDueOrPlannedDate(item)));
+    }
+
+    const isAvailableAndForecastOrFlagged = (item) => {
+        return (isAvailable(item) && (hasForecastTag(item) || item.flagged));
+    }
+
+    const isAvailable = (item) => {
+        if (hasOnHoldTag(item)) {
+            return false;
+        }
+
+        if (hasFutureDeferDate(item)) {
+            return false;
+        }
+
+        // If it's in an available state
+        const status = item.taskStatus;
+        switch (status) {
+            case Task.Status.Overdue:
+            case Task.Status.DueSoon:
+            case Task.Status.Available:
+            case Task.Status.Next:
+                return true;
+            case Task.Status.Blocked:
+            case Task.Status.Completed:
+            case Task.Status.Dropped:
+                return false;
+        }
+        return false;
+    }
+
+
+    const isRemainingAndNotOnHoldTag = (item) => {
+        return isRemaining(item) && notOnHoldTag(item)
+    }
+
+    const isRemainingAndOnHoldTag = (item) => {
+        return isRemaining(item) && !notOnHoldTag(item)
+    }
+
+    const hasForecastTag = (item) => {
         let forecastTag = Tag.forecastTag;
         return !!forecastTag ?  item.tags.includes(forecastTag) : false;
     }
 
-    var isBeforeTonight = (date) => {
-        if (!date) {
-            return false;
-        }
-        return date.getTime() <= TONIGHT.getTime();
-    }
-
-    var compareByAttrib = (left, right, getAttrib, cmpAttrib) => {
+    const compareByAttrib = (left, right, getAttrib, cmpAttrib) => {
         const leftAttrib = getAttrib(left);
         const rightAttrib = getAttrib(right);
         return cmpAttrib(leftAttrib, rightAttrib);
     }
 
-    var trueWins = (leftVal, rightVal) => {
+    const trueWins = (leftVal, rightVal) => {
         if (!!leftVal !== !!rightVal) {
             if (!!leftVal) {
                 return LEFT_WINS;
@@ -93,7 +124,7 @@
         return EQUAL;
     }
 
-    var hasDateOrEarliestWins = (left, right) => {
+    const hasDateOrEarliestWins = (left, right) => {
         if (!!left && !!right) {
             return left.getTime() - right.getTime();
         } else if (!!left) {
@@ -104,7 +135,7 @@
         return EQUAL;
     }
 
-    var earliest = (date1, date2) => {
+    const earliest = (date1, date2) => {
         if (!!date1 && !!date2) {
             if (date1.getTime() < date2.getTime()) {
                 return date1;
@@ -118,80 +149,80 @@
         return date2;
     }
 
-    var getDueOrPlannedDate = (task) => {
+    const getDueOrPlannedDate = (task) => {
         return earliest(task.plannedDate, task.dueDate);
     }
 
-    var getAnyDate = (task) => {
+    const getAnyDate = (task) => {
         return earliest(task.deferDate, earliest(task.plannedDate, task.dueDate));
     }
 
-    var cmpByRemaining = (left, right) => {
+    const cmpByRemaining = (left, right) => {
         return compareByAttrib(left, right, isRemaining, trueWins)
-    }
+    };
 
-    var cmpByAvailable = (left, right) => {
+    const cmpByAvailable = (left, right) => {
         return compareByAttrib(left, right, isAvailable, trueWins)
     }
 
-    var cmpByNotOnHoldTag = (left, right) => {
+    const cmpByNotOnHoldTag = (left, right) => {
         return compareByAttrib(left, right, notOnHoldTag, trueWins)
     }
 
-    var cmpByForecastTag = (left, right) => {
+    const cmpByForecastTag = (left, right) => {
         return compareByAttrib(left, right, hasForecastTag, trueWins)
     }
 
-    var cmpByFlagged = (left, right) => {
+    const cmpByFlagged = (left, right) => {
         return compareByAttrib(left, right, (i) => i.flagged, trueWins)
     }
 
-    var cmpByAnyDate = (left, right) => {
+    const cmpByAnyDate = (left, right) => {
         return compareByAttrib(left, right, getAnyDate, hasDateOrEarliestWins);
     }
 
-    var cmpByDueOrPlannedDate = (left, right) => {
+    const cmpByDueOrPlannedDate = (left, right) => {
         return compareByAttrib(left, right, getDueOrPlannedDate, hasDateOrEarliestWins);
     }
 
-    var cmpByDue = (left, right) => {
+    const cmpByDue = (left, right) => {
         return compareByAttrib(left, right, (i) => i.dueDate, hasDateOrEarliestWins)
     }
     
-    var cmpByPlanned = (left, right) => {
+    const cmpByPlanned = (left, right) => {
         return compareByAttrib(left, right, (i) => i.plannedDate, hasDateOrEarliestWins)
     }
 
-    var cmpByDeferOrToday = (left, right) => {
+    const cmpByDeferOrToday = (left, right) => {
         return compareByAttrib(left, right, (i) => !!i.deferDate ? i.deferDate : MORNING, hasDateOrEarliestWins)
     }
 
-    var cmpByAdded = (left, right) => {
+    const cmpByAdded = (left, right) => {
         return compareByAttrib(left, right, (i) => i.added, hasDateOrEarliestWins)
     }
 
-    var cmpById = (left, right) => {
+    const cmpById = (left, right) => {
         return compareByAttrib(left, right, (i) => i.id.primaryKey, (l, r) => l.localeCompare(r))
     }
 
-    const GLOBAL_SORT_FUNCTIONS = [
+    const CONFIG = [
         // Will be sorted into priority blocks, then within those by the attributes
 
         // Available
         {priority: isAvailable, cmp: [cmpByForecastTag, cmpByFlagged, cmpByDueOrPlannedDate, cmpByDeferOrToday, cmpByAdded]},
 
-        // Not available - but doesn't have an on hold tag
-        {priority: notOnHoldTag, cmp: [cmpByDeferOrToday, cmpByDueOrPlannedDate, cmpByFlagged, cmpByAdded]},
+        // Not available
+        {priority: isRemainingAndNotOnHoldTag, cmp: [cmpByDeferOrToday, cmpByDueOrPlannedDate, cmpByFlagged, cmpByAdded]},
 
-        // Not available and presumably does have an on hold tag
-        {priority: isRemaining, cmp: [cmpByDeferOrToday, cmpByDueOrPlannedDate, cmpByFlagged, cmpByAdded]},
+        // Has an on hold tag
+        {priority: isRemainingAndOnHoldTag, cmp: [cmpByDeferOrToday, cmpByDueOrPlannedDate, cmpByFlagged, cmpByAdded]},
 
         // Default: anything else e.g. completed or where everything else was equal
         {priority: (i) => true, cmp: [cmpById]}
     ];
 
 
-    var compareUsingFunctions = (left, right, sortConfig) => {
+    const compareUsingSortConfig = (left, right, sortConfig) => {
         for (let i = 0; i < sortConfig.length; i++) {
             let priorityFn = sortConfig[i].priority;
             let priorityLeft = priorityFn(left);
@@ -199,7 +230,7 @@
 
             // They are of a different priority
             if (priorityLeft !== priorityRight) {
-                if (priorityFn(left)) {
+                if (priorityLeft) {
                     return LEFT_WINS
                 } else {
                     return RIGHT_WINS
@@ -222,10 +253,12 @@
     };
 
 	var compare = (left, right) => {
-       return compareUsingFunctions(left, right, GLOBAL_SORT_FUNCTIONS);
+       return compareUsingSortConfig(left, right, CONFIG);
 	};
 
 	const action = new PlugIn.Action(function(selection, sender){
+        NOW = new Date();
+
         TONIGHT = new Date();
         TONIGHT.setHours(23);
         TONIGHT.setMinutes(59);
