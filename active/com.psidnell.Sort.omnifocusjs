@@ -14,6 +14,10 @@
 (() => {
 
     let TONIGHT = null;
+    let MORNING = null;
+    const LEFT_WINS = -1;
+    const RIGHT_WINS = 1;
+    const EQUAL = 0;
 
     var isRemaining = (item) => {
         // If it's in an available state
@@ -24,11 +28,11 @@
             case Task.Status.Available:
             case Task.Status.Next:
             case Task.Status.Blocked:
-                // console.log(item.name + ' Remaining ' + item.taskStatus);
                 return true;
+            case Task.Status.Completed:
+            case Task.Status.Dropped:
+                return false;
         }
-
-        // console.log(item.name + ' Done ' + item.taskStatus);
         return false;
     }
 
@@ -40,36 +44,64 @@
             case Task.Status.DueSoon:
             case Task.Status.Available:
             case Task.Status.Next:
-            //case Task.Status.Blocked:
-                // console.log(item.name + ' Remaining ' + item.taskStatus);
                 return true;
+            case Task.Status.Blocked:
+            case Task.Status.Completed:
+            case Task.Status.Dropped:
+                return false;
         }
-
-        // console.log(item.name + ' Done ' + item.taskStatus);
         return false;
     }
 
-    var hasOnHoldTag = (item) => {
+    var notOnHoldTag = (item) => {
         for (let i = 0; i < item.tags.length; i++) {
             let tag = item.tags[i];
             if (tag.status === Tag.Status.OnHold) {
                 // console.log(item.name + ' ON HOLD ' + tag.name);
-                return true;
+                return false;
             }
         }
-        // console.log(item.name + ' NOT ON HOLD');
-        return false;
+        return true;
     }
 
-    var dateCompare = (left, right) => {
+    var hasForecastTag = (item) => {
+        let forecastTag = Tag.forecastTag;
+        return !!forecastTag ?  item.tags.includes(forecastTag) : false;
+    }
+
+    var isBeforeTonight = (date) => {
+        if (!date) {
+            return false;
+        }
+        return date.getTime() <= TONIGHT.getTime();
+    }
+
+    var compareByAttrib = (left, right, getAttrib, cmpAttrib) => {
+        const leftAttrib = getAttrib(left);
+        const rightAttrib = getAttrib(right);
+        return cmpAttrib(leftAttrib, rightAttrib);
+    }
+
+    var trueWins = (leftVal, rightVal) => {
+        if (!!leftVal !== !!rightVal) {
+            if (!!leftVal) {
+                return LEFT_WINS;
+            } else {
+                RIGHT_WINS;
+            }
+        }
+        return EQUAL;
+    }
+
+    var hasDateOrEarliestWins = (left, right) => {
         if (!!left && !!right) {
             return left.getTime() - right.getTime();
         } else if (!!left) {
-            return -1;
+            return LEFT_WINS;
         } else if (!!right) {
-            return 1
+            return RIGHT_WINS
         }
-        return 0;
+        return EQUAL;
     }
 
     var earliest = (date1, date2) => {
@@ -91,118 +123,75 @@
     }
 
     var cmpByRemaining = (left, right) => {
-        const leftIsRemaining = isRemaining(left);
-        const rightIsRemaining = isRemaining(right);
-        if (leftIsRemaining !== rightIsRemaining) {
-            if (leftIsRemaining) {
-                return -1;
-            } else {
-                return 1;
-            }
-        }
-        return 0;
+        return compareByAttrib(left, right, isRemaining, trueWins)
     }
 
     var cmpByAvailable = (left, right) => {
-        const leftIsAvailable = isAvailable(left);
-        const rightIsAvailable = isAvailable(right);
-        if (leftIsAvailable !== rightIsAvailable) {
-            if (leftIsAvailable) {
-                return -1;
-            } else {
-                return 1;
-            }
-        }
-        return 0;
+        return compareByAttrib(left, right, isAvailable, trueWins)
     }
 
     var cmpByOnHoldTag = (left, right) => {
-        const leftHasOnHold = hasOnHoldTag(left);
-        const rightHasOnHold= hasOnHoldTag(right);
-        if (leftHasOnHold !== rightHasOnHold) {
-            if (leftHasOnHold) {
-                return 1;
-            } else {
-                return -1;
-            }
-        }
-        return 0;
+        return compareByAttrib(left, right, notOnHoldTag, trueWins)
     }
 
     var cmpByForecastTag = (left, right) => {
-        let forecastTag = Tag.forecastTag;
-
-        const leftHasTag = left.tags.includes(forecastTag);
-        const rightHasTag= right.tags.includes(forecastTag);
-        if (leftHasTag !== rightHasTag) {
-            if (leftHasTag) {
-                return -1;
-            } else {
-                return 1;
-            }
-        }
-        return 0;
+        return compareByAttrib(left, right, hasForecastTag, trueWins)
     }
 
     var cmpByFlagged = (left, right) => {
-        const leftIsFlagged = left.flagged;
-        const rightIsFlagged= right.flagged;
-        if (leftIsFlagged !== rightIsFlagged) {
-            if (leftIsFlagged) {
-                return -1;
-            } else {
-                return 1;
-            }
-        }
-        return 0;
+        return compareByAttrib(left, right, (i) => i.flagged, trueWins)
     }
 
     var cmpByAnyDate = (left, right) => {
-        // But I might have a defer of 00:00 and a due of 23:59
-        return dateCompare(getAnyDate(left), getAnyDate(right));
+        return compareByAttrib(left, right, getAnyDate, hasDateOrEarliestWins);
     }
 
     var cmpByDue = (left, right) => {
-        return dateCompare(left.dueDate, right.dueDate);
+        return compareByAttrib(left, right, (i) => i.dueDate, hasDateOrEarliestWins)
     }
     
     var cmpByPlanned = (left, right) => {
-        return dateCompare(left.plannedDate, right.plannedDate);
+        return compareByAttrib(left, right, (i) => i.plannedDate, hasDateOrEarliestWins)
     }
 
     var cmpByDefer = (left, right) => {
-        // Dont' consider things WITH a defer date to be above/below
-        // something without: no defer date is essentially today
-        var leftDate = !!left.deferDate ? left.deferDate : TONIGHT;
-        var rightDate = !!right.deferDate ? right.deferDate : TONIGHT;
-        return dateCompare(leftDate, rightDate);
+        return compareByAttrib(left, right, (i) => !!i.deferDate ? i.deferDate : TONIGHT, hasDateOrEarliestWins)
     }
 
     var cmpByAdded = (left, right) => {
-        return dateCompare(left.added, right.added);
+        return compareByAttrib(left, right, (i) => i.added, hasDateOrEarliestWins)
     }
 
     var cmpById = (left, right) => {
-        return left.id.primaryKey.localeCompare(right.id.primaryKey);
+        return compareByAttrib(left, right, (i) => i.id.primaryKey, (l, r) => l.localeCompare(r))
     }
+
+    var cmpBySmart = (left, right) => {
+        if (!isAvailable(left) || !isAvailable(right)) {
+            return EQUAL;
+        }
+    }
+
+
 
     const FUNCTIONS = [
         cmpByRemaining,
-        cmpByOnHoldTag,
         cmpByAvailable,
         cmpByForecastTag,
-        cmpByAnyDate,
         cmpByFlagged,
-        //cmpByDue,
-        //cmpByPlanned,
-        //cmpByDefer,
+        cmpByAnyDate,
+        cmpByDue,
+        cmpByPlanned,
+        cmpByOnHoldTag,
+        cmpByDefer,
         cmpByAdded,
         cmpById
     ];
 
-	var compare = (left, right) => {
-        for (let i = 0; i < FUNCTIONS.length; i++) {
-            let fn = FUNCTIONS[i];
+
+    var compareUsingFunctions = (left, right, functions) => {
+        for (let i = 0; i < functions.length; i++) {
+            let fn = functions[i];
             let cmp = fn(left, right);
             if (cmp !== 0) {
                 return cmp;
@@ -210,15 +199,24 @@
         }
         // Shouldn't get here;
         return 0;
+    };
+
+	var compare = (left, right) => {
+       return compareUsingFunctions(left, right, FUNCTIONS);
 	};
 
 	const action = new PlugIn.Action(function(selection, sender){
-            TONIGHT = new Date();
-            TONIGHT.setHours(23);
-            TONIGHT.setMinutes(59);
-            TONIGHT.setSeconds(0);
+        TONIGHT = new Date();
+        TONIGHT.setHours(23);
+        TONIGHT.setMinutes(59);
+        TONIGHT.setSeconds(59);
 
-        project = selection.projects.length === 1 ?
+        MORNING = new Date();
+        MORNING.setHours(0);
+        MORNING.setMinutes(0);
+        MORNING.setSeconds(0);
+
+        var project = selection.projects.length === 1 ?
             selection.projects[0] :
             selection.tasks[0].containingProject;
 
