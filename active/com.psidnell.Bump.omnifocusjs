@@ -25,6 +25,7 @@
         return Math.round(differenceMs / ONE_DAY);
     }
 
+    // Checks we don't bump past due
     function safeBumpDate(oldDate, dueDate, newDate){
         if (!dueDate) {
             return newDate;
@@ -57,7 +58,8 @@
             // to push the task to at least tomorrow?
             // Then bump by one day.
             let daysToBump;
-            if (task.effectiveDeferDate.getDate() < today.getDate()) {
+
+            if (task.effectiveDeferDate.getTime() < today.getTime()) {
                 // First bring it to today, but it might be less than a whole day
                 daysToBump = Math.max(1, days_between(task.effectiveDeferDate, today));
             } else {
