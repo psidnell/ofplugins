@@ -59,9 +59,9 @@
             // Then bump by one day.
             let daysToBump;
 
-            if (task.effectiveDeferDate.getTime() < today.getTime()) {
+            if (task.effectiveDeferDate.getTime() < tomorrow.getTime()) {
                 // First bring it to today, but it might be less than a whole day
-                daysToBump = Math.max(1, days_between(task.effectiveDeferDate, today));
+                daysToBump = Math.max(1, days_between(task.effectiveDeferDate, tomorrow));
             } else {
                 daysToBump = 1;
             }
