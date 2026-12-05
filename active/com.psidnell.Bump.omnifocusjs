@@ -49,20 +49,28 @@
             let tomorrow = new Date(today.getTime());
             tomorrow.setDate(today.getDate() + 1);
 
-            // Set today as defer date if there is none
-            if (!task.effectiveDeferDate) {
-                task.deferDate = today;
-            }
+            let yesterday = new Date(today.getTime());
+            yesterday.setDate(today.getDate() - 1);
 
-            // How many days do we need to bump by
-            // to push the task to at least tomorrow?
-            // Then bump by one day.
+            // Set yesterday as defer date if there is none
+            if (!task.effectiveDeferDate) {
+                task.deferDate = yesterday;
+            }
             let daysToBump;
 
-            if (task.effectiveDeferDate.getTime() < tomorrow.getTime()) {
-                // First bring it to today, but it might be less than a whole day
+            let deferNotStartOfDay =
+                task.effectiveDeferDate.getHours() !== 0 ||
+                task.effectiveDeferDate.getMinutes() !== 0 ||
+                task.effectiveDeferDate.getSeconds() !== 0;
+
+            if (deferNotStartOfDay && task.effectiveDeferDate.getTime() < tomorrow.getTime()) {
+                // Bring task with non 00:00 start date to today/tomorrow
                 daysToBump = Math.max(1, days_between(task.effectiveDeferDate, tomorrow));
+            } else if (task.effectiveDeferDate.getTime() < today.getTime()) {
+                // Bring task with 00:00 start date to today/tomorrow
+                daysToBump = Math.max(1, days_between(task.effectiveDeferDate, today));
             } else {
+                // Just bump it a day
                 daysToBump = 1;
             }
 
